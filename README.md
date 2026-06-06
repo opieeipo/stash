@@ -92,8 +92,20 @@ processes). Exit codes are a stable contract:
 | 4 | vault not found |
 | 5 | environment/entry not found |
 
-The planned desktop GUI is a thin facade that drives this CLI as a subprocess — it contains
-no crypto of its own.
+The desktop GUI is exactly such a client: a JavaFX facade that drives this CLI as a
+subprocess — it links no crypto and never opens the vault file itself.
+
+## Desktop GUI
+
+```console
+$ ./gradlew :stash-gui:run
+```
+
+Unlock (or create) a vault, then manage environments, variables, credentials, notes, files,
+and SSH keys visually. Secrets stay masked until you click *Reveal*; *Copy* uses the system
+clipboard with a 20-second auto-clear; SSH keys can be generated and loaded straight into
+your ssh-agent. The GUI finds the CLI via `-Dstash.cli.jar` / `$STASH_CLI_JAR`, `stash` on
+PATH, or the dev build automatically.
 
 ## Security
 
@@ -114,6 +126,8 @@ Found a vulnerability? See [SECURITY.md](SECURITY.md). Format details:
 - `stash-core` — domain model, crypto, vault format. No CLI/UI dependencies; this is the
   auditable surface.
 - `stash-cli` — picocli command tree over the core.
+- `stash-gui` — JavaFX desktop app. Depends on **neither** module above: it shells out to the
+  CLI (`--json`, passphrase via stdin), so the crypto surface stays in one place.
 
 ## License
 

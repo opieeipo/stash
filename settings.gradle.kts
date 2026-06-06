@@ -5,4 +5,4 @@ plugins {
 
 rootProject.name = "stash"
 
-include("stash-core", "stash-cli")
+include("stash-core", "stash-cli", "stash-gui")
