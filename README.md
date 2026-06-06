@@ -20,10 +20,11 @@ file on your machine**.
 | Environment variables (secret or not) | `stash set staging DB_URL=...` |
 | Credentials (user/password + fields) | `stash cred add staging registry --user robot` |
 | Secure notes | `stash note add staging runbook "..."` |
-| Config files (kubeconfig, .npmrc, certs) | *(Phase 2)* |
-| SSH keys (generate, load into agent) | *(Phase 2)* |
+| Config files (kubeconfig, .npmrc, certs) | `stash file add staging kube --path ~/.kube/config` |
+| SSH keys (generate, import, agent) | `stash ssh gen staging deploy` |
 
-Plus a password/passphrase generator: `stash gen`, `stash gen --passphrase`.
+Plus a password/passphrase generator: `stash gen`, `stash gen --passphrase`, and clipboard
+copy with auto-clear: `stash get staging API_KEY --copy`.
 
 ## Quickstart
 
@@ -44,6 +45,19 @@ $ eval "$(stash export staging)"
 # Generate a password / diceware passphrase
 $ stash gen --length 32
 $ stash gen --passphrase --words 6
+
+# SSH keys: generate in the vault, hand to ssh-agent on demand — never on disk
+$ stash ssh gen staging deploy --comment deploy@staging   # prints the public key
+$ stash ssh load staging deploy --ttl 3600                # ssh-add for an hour
+$ stash ssh export staging deploy >> remote:~/.ssh/authorized_keys
+
+# Config files, encrypted at rest
+$ stash file add staging kube --path ~/.kube/config
+$ stash file get staging kube --out /tmp/kube.yaml        # written mode 600
+
+# Copy a secret without ever displaying it; clipboard clears itself in 20s
+$ stash get staging DB_PASSWORD --copy
+$ stash cred get staging registry --copy
 ```
 
 Everything lives in `~/.stash/vault.stash` — one Argon2id + AES-256-GCM encrypted file with
@@ -58,10 +72,10 @@ Requires Java 21+.
 ```console
 $ git clone https://github.com/opieeipo/stash && cd stash
 $ ./gradlew build
-$ alias stash='java -jar /path/to/stash/stash-cli/build/libs/stash-0.1.0-SNAPSHOT-all.jar'
+$ alias stash='java -jar /path/to/stash/stash-cli/build/libs/stash-0.2.0-SNAPSHOT-all.jar'
 ```
 
-Native binaries (GraalVM) are planned for Phase 2.
+Native binaries (GraalVM) are planned.
 
 ## Scripting & GUI integration
 

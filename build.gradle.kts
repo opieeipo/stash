@@ -2,7 +2,7 @@ subprojects {
     apply(plugin = "java")
 
     group = "io.github.opieeipo.stash"
-    version = "0.1.0-SNAPSHOT"
+    version = "0.2.0-SNAPSHOT"
 
     configure<JavaPluginExtension> {
         toolchain {

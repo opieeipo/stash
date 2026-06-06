@@ -169,7 +169,32 @@ public abstract class VaultCommand implements Callable<Integer> {
         }
     }
 
-    protected static Environment requireEnvironment(Vault vault, String name) {
+    /**
+     * Copies a secret to the clipboard and (by default) clears it again after a delay — but only
+     * if the clipboard still holds our value. Unavailable in --json mode by design: the GUI does
+     * its own clipboard handling.
+     */
+    protected void copyToClipboard(String value, int clearAfterSeconds, String label) throws IOException {
+        if (global.json) {
+            throw new CliException("--copy is not available in --json mode");
+        }
+        Clipboard.copy(value);
+        if (clearAfterSeconds > 0) {
+            info("Copied " + label + " to clipboard; clearing in " + clearAfterSeconds + "s (Ctrl-C keeps it)");
+            try {
+                Thread.sleep(clearAfterSeconds * 1000L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+            Clipboard.clearIfUnchanged(value);
+            info("Clipboard cleared");
+        } else {
+            info("Copied " + label + " to clipboard (will not auto-clear)");
+        }
+    }
+
+    public static Environment requireEnvironment(Vault vault, String name) {
         return vault.environment(name)
                 .orElseThrow(() -> new CliException("no environment named '" + name + "'", ExitCodes.NOT_FOUND));
     }

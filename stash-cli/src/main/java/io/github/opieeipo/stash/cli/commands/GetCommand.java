@@ -24,6 +24,12 @@ public final class GetCommand extends VaultCommand {
     @Option(names = "--reveal", description = "Required to print values marked secret")
     boolean reveal;
 
+    @Option(names = "--copy", description = "Copy to clipboard instead of printing (works without --reveal)")
+    boolean copy;
+
+    @Option(names = "--clear-after", paramLabel = "<s>", description = "Clipboard auto-clear delay, 0 disables (default 20)")
+    int clearAfter = 20;
+
     @Override
     protected Integer run() throws IOException {
         try (UnlockedVault unlocked = openVault()) {
@@ -32,8 +38,12 @@ public final class GetCommand extends VaultCommand {
                     .orElseThrow(() -> new CliException(
                             "no variable '" + key + "' in environment '" + envName + "'", ExitCodes.NOT_FOUND));
 
+            if (copy) {
+                copyToClipboard(var.value(), clearAfter, key);
+                return ExitCodes.OK;
+            }
             if (var.secret() && !reveal) {
-                throw new CliException("'" + key + "' is marked secret; pass --reveal to print it");
+                throw new CliException("'" + key + "' is marked secret; pass --reveal to print it (or --copy)");
             }
             if (global.json) {
                 json(Map.of("environment", envName, "key", key, "value", var.value(), "secret", var.secret()));

@@ -23,6 +23,8 @@ that means — and what it does not. Overclaiming is worse than honesty.
 | Memory scraping while a command runs | Plaintext exists in process memory during a command. We zero key material promptly (see below), but cannot make the window zero. |
 | Swap / hibernation files | The JVM does not `mlock` memory. Plaintext may be paged to disk by the OS. Use full-disk encryption (you should anyway). |
 | Secrets handed to children by design | `stash run` puts variables in a child's environment; `stash export` hands them to your shell. That is the feature. The child/shell may leak them (e.g. `/proc/<pid>/environ`, shell history for things you paste). |
+| Clipboard managers | `--copy` auto-clears after 20 s (only if the clipboard still holds our value), but clipboard *managers* keep history we cannot reach. Disable history for sensitive use, or prefer `stash run`. |
+| ssh-agent memory | `stash ssh load` pipes the key to `ssh-add -` — it reaches the agent's memory, never disk. From there the agent's own threat model applies (agent forwarding, root). Use `--ttl` to bound exposure. |
 | Weak master passphrase | Argon2id slows brute force; it cannot save "hunter2". Use `stash gen --passphrase`. |
 | Dependency compromise | Mitigated, not eliminated: two runtime dependencies in core (Bouncy Castle, Jackson), versions pinned, Dependabot enabled. |
 

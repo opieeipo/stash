@@ -41,8 +41,14 @@ public final class GenCommand extends VaultCommand {
     @Option(names = "--sep", paramLabel = "<s>", description = "Word separator (default '-')")
     String separator = "-";
 
+    @Option(names = "--copy", description = "Copy to clipboard instead of printing (implies --count 1)")
+    boolean copy;
+
+    @Option(names = "--clear-after", paramLabel = "<s>", description = "Clipboard auto-clear delay, 0 disables (default 20)")
+    int clearAfter = 20;
+
     @Override
-    protected Integer run() {
+    protected Integer run() throws java.io.IOException {
         SecureRandom random = new SecureRandom();
         List<String> results = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
@@ -53,6 +59,10 @@ public final class GenCommand extends VaultCommand {
                         new PasswordGenerator.Options(length, !noUpper, !noLower, !noDigits, !noSymbols),
                         random)));
             }
+        }
+        if (copy) {
+            copyToClipboard(results.get(0), clearAfter, "generated " + (passphrase ? "passphrase" : "password"));
+            return ExitCodes.OK;
         }
         if (global.json) {
             json(Map.of("generated", results));

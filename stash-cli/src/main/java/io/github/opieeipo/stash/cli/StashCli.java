@@ -6,6 +6,7 @@ import io.github.opieeipo.stash.cli.commands.ChangePassphraseCommand;
 import io.github.opieeipo.stash.cli.commands.CredCommand;
 import io.github.opieeipo.stash.cli.commands.EnvCommand;
 import io.github.opieeipo.stash.cli.commands.ExportCommand;
+import io.github.opieeipo.stash.cli.commands.FileCommand;
 import io.github.opieeipo.stash.cli.commands.GenCommand;
 import io.github.opieeipo.stash.cli.commands.GetCommand;
 import io.github.opieeipo.stash.cli.commands.InitCommand;
@@ -14,6 +15,7 @@ import io.github.opieeipo.stash.cli.commands.NoteCommand;
 import io.github.opieeipo.stash.cli.commands.RestoreCommand;
 import io.github.opieeipo.stash.cli.commands.RunCommand;
 import io.github.opieeipo.stash.cli.commands.SetCommand;
+import io.github.opieeipo.stash.cli.commands.SshCommand;
 import io.github.opieeipo.stash.cli.commands.StatusCommand;
 import io.github.opieeipo.stash.cli.commands.UnsetCommand;
 import picocli.AutoComplete;
@@ -23,7 +25,7 @@ import picocli.CommandLine.Command;
 @Command(
         name = "stash",
         mixinStandardHelpOptions = true,
-        version = "stash 0.1.0",
+        version = "stash 0.2.0",
         description = "Local-first encrypted manager for development environments: "
                 + "env vars, credentials, notes, files, and SSH keys per environment.",
         subcommands = {
@@ -36,6 +38,8 @@ import picocli.CommandLine.Command;
             ListCommand.class,
             CredCommand.class,
             NoteCommand.class,
+            SshCommand.class,
+            FileCommand.class,
             GenCommand.class,
             ExportCommand.class,
             RunCommand.class,

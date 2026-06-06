@@ -124,6 +124,12 @@ public final class CredCommand {
         @Option(names = "--field", paramLabel = "<name>", description = "Print only this field's value")
         String field;
 
+        @Option(names = "--copy", description = "Copy the password to the clipboard instead of printing")
+        boolean copy;
+
+        @Option(names = "--clear-after", paramLabel = "<s>", description = "Clipboard auto-clear delay, 0 disables (default 20)")
+        int clearAfter = 20;
+
         @Override
         protected Integer run() throws IOException {
             try (UnlockedVault unlocked = openVault()) {
@@ -131,6 +137,11 @@ public final class CredCommand {
                         .entry(Credential.class, id)
                         .orElseThrow(() -> new CliException(
                                 "no credential '" + id + "' in environment '" + envName + "'", ExitCodes.NOT_FOUND));
+
+                if (copy) {
+                    copyToClipboard(cred.password(), clearAfter, "password for '" + id + "'");
+                    return ExitCodes.OK;
+                }
 
                 if (field != null) {
                     String value = switch (field) {
