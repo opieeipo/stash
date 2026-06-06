@@ -1,0 +1,30 @@
+# --- Secrets: never commit a vault, key, or env file -------------------------
+*.stash
+*.stash.bak
+*.stash.tmp
+*.stash.backup-*
+.stash/
+.env
+.env.*
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+id_ecdsa*
+
+# --- Build --------------------------------------------------------------------
+.gradle/
+build/
+**/build/
+
+# --- IDE ------------------------------------------------------------------------
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# --- OS -------------------------------------------------------------------------
+.DS_Store
+Thumbs.db

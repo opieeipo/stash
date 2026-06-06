@@ -1,0 +1,9 @@
+Stash
+Copyright 2026 the Stash contributors
+
+This product includes software developed as part of the Stash project
+(https://github.com/opieeipo/stash).
+
+Passphrase generation uses the EFF Large Wordlist
+(https://www.eff.org/dice), published by the Electronic Frontier
+Foundation under CC BY 3.0.
