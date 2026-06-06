@@ -1,0 +1,106 @@
+# Stash
+
+**A local-first, encrypted manager for development environments.**
+
+Developers juggle multiple environments — work staging, the personal VPS, that client's
+Kubernetes cluster — and each one drags along environment variables, credentials, SSH keys,
+kubeconfigs, and "how do I get in again?" notes. Existing tools each solve one slice
+(`pass` for passwords, `direnv` for env vars, SOPS for files, Doppler for teams-in-the-cloud).
+Stash makes the **environment** the first-class unit and keeps everything in **one encrypted
+file on your machine**.
+
+> ⚠️ **Status: alpha.** The vault format is stable, the crypto is deliberately boring
+> (Argon2id + AES-256-GCM), but this project has not yet had an independent security audit.
+> Read the [threat model](docs/THREAT_MODEL.md) before trusting it with production secrets.
+
+## What goes in an environment
+
+| Thing | Command |
+|---|---|
+| Environment variables (secret or not) | `stash set staging DB_URL=...` |
+| Credentials (user/password + fields) | `stash cred add staging registry --user robot` |
+| Secure notes | `stash note add staging runbook "..."` |
+| Config files (kubeconfig, .npmrc, certs) | *(Phase 2)* |
+| SSH keys (generate, load into agent) | *(Phase 2)* |
+
+Plus a password/passphrase generator: `stash gen`, `stash gen --passphrase`.
+
+## Quickstart
+
+```console
+$ stash init
+New master passphrase: ********
+
+$ stash env create staging --desc "Client staging cluster"
+$ stash set staging DB_URL=postgres://staging-db:5432/app
+$ stash set staging DB_PASSWORD=s3cr3t --secret
+
+# Inject into a one-off process — secrets never touch disk or your shell
+$ stash run -e staging -- npm start
+
+# Or load into the current shell
+$ eval "$(stash export staging)"
+
+# Generate a password / diceware passphrase
+$ stash gen --length 32
+$ stash gen --passphrase --words 6
+```
+
+Everything lives in `~/.stash/vault.stash` — one Argon2id + AES-256-GCM encrypted file with
+`600` permissions. Copy it anywhere; it is useless without your passphrase. `stash backup` /
+`stash restore` move the encrypted file around, and every save keeps a `.bak` of the previous
+version.
+
+## Install
+
+Requires Java 21+.
+
+```console
+$ git clone https://github.com/opieeipo/stash && cd stash
+$ ./gradlew build
+$ alias stash='java -jar /path/to/stash/stash-cli/build/libs/stash-0.1.0-SNAPSHOT-all.jar'
+```
+
+Native binaries (GraalVM) are planned for Phase 2.
+
+## Scripting & GUI integration
+
+Every command supports `--json` for machine-readable output and `--passphrase-stdin` to read
+the master passphrase from stdin (never pass it as an argument — argv is visible to other
+processes). Exit codes are a stable contract:
+
+| Code | Meaning |
+|---|---|
+| 0 | OK |
+| 1 | error |
+| 2 | usage error |
+| 3 | wrong passphrase / corrupted vault |
+| 4 | vault not found |
+| 5 | environment/entry not found |
+
+The planned desktop GUI is a thin facade that drives this CLI as a subprocess — it contains
+no crypto of its own.
+
+## Security
+
+- **At rest:** Argon2id (64 MiB, t=3) key derivation → AES-256-GCM. The file header (format
+  version, KDF parameters) is bound into the GCM authentication tag, so parameter-downgrade
+  tampering is detected.
+- **In use:** the master passphrase and derived key are held in zeroable buffers with a
+  process-lifetime measured in milliseconds. JVM zeroing is best-effort; the
+  [threat model](docs/THREAT_MODEL.md) is honest about what that does and doesn't buy you.
+- **On disk:** vault and backups are created with `rw-------`; writes are atomic
+  (temp file + rename) with automatic `.bak`.
+
+Found a vulnerability? See [SECURITY.md](SECURITY.md). Format details:
+[docs/VAULT_FORMAT.md](docs/VAULT_FORMAT.md).
+
+## Project layout
+
+- `stash-core` — domain model, crypto, vault format. No CLI/UI dependencies; this is the
+  auditable surface.
+- `stash-cli` — picocli command tree over the core.
+
+## License
+
+[Apache-2.0](LICENSE)
