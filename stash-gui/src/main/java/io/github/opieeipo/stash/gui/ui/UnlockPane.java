@@ -42,6 +42,23 @@ public final class UnlockPane extends VBox {
 
         Label title = new Label("Stash");
         title.setStyle("-fx-font-size: 24px; -fx-font-weight: bold;");
+        Label byline = new Label("by Matthew Frazier");
+        byline.setStyle("-fx-font-size: 12px; -fx-text-fill: -fx-mid-text-color;");
+        VBox titleBox = new VBox(2, title, byline);
+        titleBox.setAlignment(Pos.CENTER_LEFT);
+        var logoStream = UnlockPane.class.getResourceAsStream("/io/github/opieeipo/stash/gui/icon.png");
+        if (logoStream != null) {
+            javafx.scene.image.ImageView logo =
+                    new javafx.scene.image.ImageView(new javafx.scene.image.Image(logoStream));
+            logo.setFitHeight(56);
+            logo.setPreserveRatio(true);
+            logo.setSmooth(true);
+            HBox brand = new HBox(14, logo, titleBox);
+            brand.setAlignment(Pos.CENTER_LEFT);
+            getChildren().add(brand);
+        } else {
+            getChildren().add(titleBox);
+        }
 
         Button browse = new Button("…");
         browse.setOnAction(e -> {
@@ -68,7 +85,7 @@ public final class UnlockPane extends VBox {
 
         status.setWrapText(true);
 
-        getChildren().addAll(title, new Label("Vault file"), vaultRow,
+        getChildren().addAll(new Label("Vault file"), vaultRow,
                 new Label("Passphrase"), passphraseField, confirmField, buttons, status);
     }
 
