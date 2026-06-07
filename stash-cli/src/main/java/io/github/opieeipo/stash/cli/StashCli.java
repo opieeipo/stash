@@ -25,7 +25,7 @@ import picocli.CommandLine.Command;
 @Command(
         name = "stash",
         mixinStandardHelpOptions = true,
-        version = "stash 0.2.0",
+        version = "stash 0.3.0",
         description = "Local-first encrypted manager for development environments: "
                 + "env vars, credentials, notes, files, and SSH keys per environment.",
         subcommands = {
