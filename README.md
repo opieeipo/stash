@@ -75,9 +75,32 @@ Everything lives in `~/.stash/vault.stash` — one Argon2id + AES-256-GCM encryp
 `stash restore` move the encrypted file around, and every save keeps a `.bak` of the previous
 version.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/assets/screenshot-main.png" alt="Stash main window — environments with variables, credentials, notes, files, and SSH keys" width="720">
+</p>
+<p align="center">
+  <img src="docs/assets/screenshot-unlock.png" alt="Stash unlock screen — vault file, optional keyfile second factor, passphrase" width="420">
+</p>
+
 ## Install
 
-Grab the [latest release](https://github.com/opieeipo/stash/releases/latest):
+**macOS (Homebrew):**
+
+```console
+brew install opieeipo/stash/stash             # CLI
+brew install --cask opieeipo/stash/stash-gui  # desktop app (Apple Silicon, signed + notarized)
+```
+
+**Windows (Scoop):**
+
+```console
+scoop bucket add stash https://github.com/opieeipo/scoop-stash
+scoop install stash                           # CLI (needs Java 21+, e.g. scoop install java/temurin-lts-jdk)
+```
+
+Or grab the [latest release](https://github.com/opieeipo/stash/releases/latest) directly:
 
 | What | File | Needs |
 |---|---|---|
