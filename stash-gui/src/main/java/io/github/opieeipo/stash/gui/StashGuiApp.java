@@ -22,6 +22,10 @@ public final class StashGuiApp extends Application {
     public void start(Stage primaryStage) {
         this.stage = primaryStage;
         stage.setTitle("Stash");
+        var icon = getClass().getResourceAsStream("icon.png");
+        if (icon != null) {
+            stage.getIcons().add(new javafx.scene.image.Image(icon));
+        }
         showUnlock();
         stage.show();
     }

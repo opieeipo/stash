@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/logo.png" alt="Stash" width="260">
+</p>
+
 # Stash
 
 **A local-first, encrypted manager for development environments.**

@@ -31,3 +31,8 @@ build/
 # --- OS -------------------------------------------------------------------------
 .DS_Store
 Thumbs.db
+._*
+
+# --- Mobile icon-generator output (desktop icons are committed in stash-gui/packaging) ---
+docs/android/
+docs/Assets.xcassets/

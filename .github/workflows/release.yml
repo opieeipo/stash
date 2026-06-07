@@ -84,16 +84,19 @@ jobs:
                 SIGN_ARGS=(--mac-sign --mac-signing-key-user-name "$MACOS_SIGN_IDENTITY")
               fi
               jpackage --type dmg --app-version "${VERSION#0.}" \
+                --icon stash-gui/packaging/Stash.icns \
                 --mac-package-identifier io.github.opieeipo.stash "${SIGN_ARGS[@]}" "${COMMON[@]}"
               mv jpkg/dist/*.dmg "out/Stash-GUI-${VERSION}-macOS-arm64.dmg"
               ;;
             Windows)
               jpackage --type msi --app-version "$VERSION" \
+                --icon stash-gui/packaging/stash.ico \
                 --win-per-user-install --win-menu --win-shortcut "${COMMON[@]}"
               mv jpkg/dist/*.msi "out/Stash-GUI-${VERSION}-windows-x64.msi"
               ;;
             Linux)
               jpackage --type deb --app-version "$VERSION" \
+                --icon stash-gui/packaging/stash-512.png \
                 --linux-shortcut "${COMMON[@]}"
               mv jpkg/dist/*.deb "out/Stash-GUI-${VERSION}-linux-amd64.deb"
               ;;
