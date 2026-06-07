@@ -89,9 +89,13 @@ version.
 **macOS (Homebrew):**
 
 ```console
-brew install opieeipo/stash/stash             # CLI
-brew install --cask opieeipo/stash/stash-gui  # desktop app (Apple Silicon, signed + notarized)
+brew tap opieeipo/stash
+brew install opiestash        # CLI — installs the `stash` command
+brew install --cask stash-gui # desktop app (Apple Silicon, signed + notarized)
 ```
+
+> Heads-up: plain `brew install stash` installs an unrelated VPN tool that owns that name
+> in homebrew/cask — hence `opiestash`. The command you get is still `stash`.
 
 **Windows (Scoop):**
 
