@@ -1,33 +1,100 @@
 name: Release
 
+# Tag v* → full release with CLI jar + GUI installers.
+# workflow_dispatch → builds everything as workflow artifacts only (dry run, no release).
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  release:
+  cli-jar:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-
       - uses: gradle/actions/setup-gradle@v4
-
       - name: Build and test
         run: ./gradlew build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-jar
+          path: stash-cli/build/libs/stash-*-all.jar
+          if-no-files-found: error
 
-      - name: Create GitHub release with the executable jar
+  gui-installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build GUI app image inputs
+        run: ./gradlew :stash-cli:fatJar :stash-gui:installDist
+      - name: jpackage installer (bundles JRE + CLI jar)
+        shell: bash
+        run: |
+          VERSION=$(grep '^version=' gradle.properties | cut -d= -f2)
+          mkdir -p jpkg/input out
+          cp stash-gui/build/install/stash-gui/lib/*.jar jpkg/input/
+          cp "stash-cli/build/libs/stash-${VERSION}-all.jar" jpkg/input/
+          COMMON=(--name Stash --vendor opieeipo \
+                  --input jpkg/input \
+                  --main-jar "stash-gui-${VERSION}.jar" \
+                  --main-class io.github.opieeipo.stash.gui.Launcher \
+                  --dest jpkg/dist)
+          case "${{ runner.os }}" in
+            macOS)
+              # jpackage requires CFBundleVersion major >= 1; the artifact filename keeps the real version
+              jpackage --type dmg --app-version "${VERSION#0.}" \
+                --mac-package-identifier io.github.opieeipo.stash "${COMMON[@]}"
+              mv jpkg/dist/*.dmg "out/Stash-GUI-${VERSION}-macOS-arm64.dmg"
+              ;;
+            Windows)
+              jpackage --type msi --app-version "$VERSION" \
+                --win-per-user-install --win-menu --win-shortcut "${COMMON[@]}"
+              mv jpkg/dist/*.msi "out/Stash-GUI-${VERSION}-windows-x64.msi"
+              ;;
+            Linux)
+              jpackage --type deb --app-version "$VERSION" \
+                --linux-shortcut "${COMMON[@]}"
+              mv jpkg/dist/*.deb "out/Stash-GUI-${VERSION}-linux-amd64.deb"
+              ;;
+          esac
+          ls -lh out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.os }}
+          path: out/*
+          if-no-files-found: error
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [cli-jar, gui-installer]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Create GitHub release with all assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          JAR=$(ls stash-cli/build/libs/stash-*-all.jar)
-          gh release create "${GITHUB_REF_NAME}" "$JAR" \
-            --title "stash ${GITHUB_REF_NAME}" \
+          ls -lh assets/
+          gh release create "$GITHUB_REF_NAME" assets/* \
+            --title "stash $GITHUB_REF_NAME" \
             --generate-notes

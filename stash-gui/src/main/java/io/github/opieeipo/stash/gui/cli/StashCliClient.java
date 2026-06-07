@@ -40,13 +40,18 @@ public final class StashCliClient {
     }
 
     /**
-     * Locates the CLI: {@code -Dstash.cli.jar} / {@code $STASH_CLI_JAR} → {@code stash} on PATH
-     * → a dev-build fat jar under ./stash-cli/build/libs.
+     * Locates the CLI: {@code -Dstash.cli.jar} / {@code $STASH_CLI_JAR} → a CLI fat jar bundled
+     * next to this jar (the jpackage app image case) → {@code stash} on PATH → a dev-build fat
+     * jar under ./stash-cli/build/libs.
      */
     public static StashCliClient resolve() {
         String jar = System.getProperty("stash.cli.jar", System.getenv("STASH_CLI_JAR"));
         if (jar != null && !jar.isBlank()) {
             return new StashCliClient(List.of(javaBinary(), "-jar", jar));
+        }
+        Path bundled = bundledCliJar();
+        if (bundled != null) {
+            return new StashCliClient(List.of(javaBinary(), "-jar", bundled.toString()));
         }
         String onPath = findOnPath("stash");
         if (onPath != null) {
@@ -149,6 +154,28 @@ public final class StashCliClient {
             throw new CliCallException(result.exitCode(), result.stderr().strip());
         }
         return result.stdout().isBlank() ? MAPPER.nullNode() : result.json();
+    }
+
+    /** In a jpackage app image the CLI fat jar ships in the same directory as this jar. */
+    private static Path bundledCliJar() {
+        try {
+            Path ownJar = Path.of(StashCliClient.class
+                    .getProtectionDomain()
+                    .getCodeSource()
+                    .getLocation()
+                    .toURI());
+            if (!Files.isRegularFile(ownJar) || ownJar.getParent() == null) {
+                return null;
+            }
+            try (DirectoryStream<Path> stream = Files.newDirectoryStream(ownJar.getParent(), "stash-*-all.jar")) {
+                for (Path candidate : stream) {
+                    return candidate.toAbsolutePath();
+                }
+            }
+        } catch (Exception e) {
+            // running from classes dir, or an exotic classloader — fall through to other strategies
+        }
+        return null;
     }
 
     private static String javaBinary() {

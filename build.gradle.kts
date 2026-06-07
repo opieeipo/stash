@@ -2,7 +2,7 @@ subprojects {
     apply(plugin = "java")
 
     group = "io.github.opieeipo.stash"
-    version = "0.2.0-SNAPSHOT"
+    // version comes from gradle.properties
 
     configure<JavaPluginExtension> {
         toolchain {

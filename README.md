@@ -67,15 +67,27 @@ version.
 
 ## Install
 
-Requires Java 21+.
+Grab the [latest release](https://github.com/opieeipo/stash/releases/latest):
+
+| What | File | Needs |
+|---|---|---|
+| **CLI** | `stash-<version>-all.jar` | Java 21+ (`java -jar stash-*.jar`, alias it as `stash`) |
+| **GUI** (macOS) | `Stash-GUI-<version>-macOS-arm64.dmg` | Nothing — Java runtime bundled |
+| **GUI** (Windows) | `Stash-GUI-<version>-windows-x64.msi` | Nothing — Java runtime bundled |
+| **GUI** (Linux) | `Stash-GUI-<version>-linux-amd64.deb` | Nothing — Java runtime bundled |
+
+The GUI installers ship the CLI inside them. The installers are currently **unsigned**: on
+macOS, right-click → Open the first time (Gatekeeper); on Windows, click through SmartScreen.
+
+Or build from source (Java 21+):
 
 ```console
 $ git clone https://github.com/opieeipo/stash && cd stash
-$ ./gradlew build
-$ alias stash='java -jar /path/to/stash/stash-cli/build/libs/stash-0.2.0-SNAPSHOT-all.jar'
+$ ./gradlew build              # CLI jar in stash-cli/build/libs/
+$ ./gradlew :stash-gui:run     # desktop app
 ```
 
-Native binaries (GraalVM) are planned.
+Native CLI binaries (GraalVM, no Java needed) are planned.
 
 ## Scripting & GUI integration
 

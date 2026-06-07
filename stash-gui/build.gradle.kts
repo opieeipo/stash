@@ -21,7 +21,7 @@ dependencies {
 
 application {
     applicationName = "stash-gui"
-    mainClass = "io.github.opieeipo.stash.gui.StashGuiApp"
+    mainClass = "io.github.opieeipo.stash.gui.Launcher"
 }
 
 val cliFatJar = project(":stash-cli").layout.buildDirectory.file("libs/stash-${version}-all.jar")
