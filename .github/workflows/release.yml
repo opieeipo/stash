@@ -43,8 +43,29 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build GUI app image inputs
         run: ./gradlew :stash-cli:fatJar :stash-gui:installDist
+      - name: Import macOS signing certificate (skipped when secrets are absent)
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          if [ -z "$MACOS_CERT_P12" ]; then
+            echo "No signing certificate configured — building unsigned dmg"
+            exit 0
+          fi
+          echo "$MACOS_CERT_P12" | base64 -d > cert.p12
+          security create-keychain -p ci-keychain-pass build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p ci-keychain-pass build.keychain
+          security import cert.p12 -k build.keychain -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci-keychain-pass build.keychain
+          rm cert.p12
+          echo "SIGNING=1" >> "$GITHUB_ENV"
       - name: jpackage installer (bundles JRE + CLI jar)
         shell: bash
+        env:
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
         run: |
           VERSION=$(grep '^version=' gradle.properties | cut -d= -f2)
           mkdir -p jpkg/input out
@@ -58,8 +79,12 @@ jobs:
           case "${{ runner.os }}" in
             macOS)
               # jpackage requires CFBundleVersion major >= 1; the artifact filename keeps the real version
+              SIGN_ARGS=()
+              if [ "${SIGNING:-}" = "1" ]; then
+                SIGN_ARGS=(--mac-sign --mac-signing-key-user-name "$MACOS_SIGN_IDENTITY")
+              fi
               jpackage --type dmg --app-version "${VERSION#0.}" \
-                --mac-package-identifier io.github.opieeipo.stash "${COMMON[@]}"
+                --mac-package-identifier io.github.opieeipo.stash "${SIGN_ARGS[@]}" "${COMMON[@]}"
               mv jpkg/dist/*.dmg "out/Stash-GUI-${VERSION}-macOS-arm64.dmg"
               ;;
             Windows)
@@ -74,6 +99,23 @@ jobs:
               ;;
           esac
           ls -lh out/
+      - name: Notarize and staple (skipped when secrets are absent)
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          if [ -z "$APPLE_ID" ] || [ "${SIGNING:-}" != "1" ]; then
+            echo "Notarization not configured — shipping unsigned/unnotarized dmg"
+            exit 0
+          fi
+          DMG=$(ls out/*.dmg)
+          xcrun notarytool submit "$DMG" \
+            --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" \
+            --wait
+          xcrun stapler staple "$DMG"
       - uses: actions/upload-artifact@v4
         with:
           name: installer-${{ matrix.os }}
