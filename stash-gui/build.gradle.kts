@@ -30,6 +30,11 @@ val cliFatJar = project(":stash-cli").layout.buildDirectory.file("libs/stash-${v
 tasks.named<JavaExec>("run") {
     dependsOn(":stash-cli:fatJar")
     systemProperty("stash.cli.jar", cliFatJar.get().asFile.absolutePath)
+    if (System.getProperty("os.name").lowercase().contains("mac")) {
+        // Bare `java` processes show "java" in the macOS menu bar/dock; the packaged .app
+        // gets its name from CFBundleName, so this only matters for dev runs.
+        jvmArgs("-Xdock:name=Stash", "-Xdock:icon=${projectDir}/packaging/stash-512.png")
+    }
 }
 
 // The client integration test drives the real CLI jar as a subprocess.
