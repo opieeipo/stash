@@ -36,6 +36,12 @@ copy with auto-clear: `stash get staging API_KEY --copy`.
 $ stash init
 New master passphrase: ********
 
+# Or with a second factor: a keyfile on a USB stick. The passphrase alone
+# can then never open the vault — and losing every copy of the keyfile
+# makes the vault permanently undecryptable. Keep a backup copy.
+$ stash init --keyfile /Volumes/USBSTICK/stash.key
+$ stash env list --keyfile /Volumes/USBSTICK/stash.key   # or export STASH_KEYFILE=...
+
 $ stash env create staging --desc "Client staging cluster"
 $ stash set staging DB_URL=postgres://staging-db:5432/app
 $ stash set staging DB_PASSWORD=s3cr3t --secret
@@ -128,6 +134,9 @@ PATH, or the dev build automatically.
 - **At rest:** Argon2id (64 MiB, t=3) key derivation → AES-256-GCM. The file header (format
   version, KDF parameters) is bound into the GCM authentication tag, so parameter-downgrade
   tampering is detected.
+- **Optional second factor:** a keyfile (`--keyfile`) mixed into key derivation as the Argon2
+  secret input — something you know *plus* something you have. FIDO2 hardware keys
+  (`hmac-secret`) are on the roadmap.
 - **In use:** the master passphrase and derived key are held in zeroable buffers with a
   process-lifetime measured in milliseconds. JVM zeroing is best-effort; the
   [threat model](docs/THREAT_MODEL.md) is honest about what that does and doesn't buy you.

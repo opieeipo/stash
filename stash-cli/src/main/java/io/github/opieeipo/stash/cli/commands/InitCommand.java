@@ -20,16 +20,36 @@ public final class InitCommand extends VaultCommand {
             err().println("error: vault already exists at " + path);
             return ExitCodes.ERROR;
         }
+        Path keyfile = global.keyfilePath();
+        boolean generatedKeyfile = false;
+        if (keyfile != null && !Files.exists(keyfile)) {
+            io.github.opieeipo.stash.core.crypto.Keyfiles.generate(keyfile, new java.security.SecureRandom());
+            generatedKeyfile = true;
+        }
         char[] passphrase = readNewPassphrase("New master passphrase");
+        byte[] secret = keyfileSecret();
         try {
-            store().create(path, passphrase).close();
+            store().create(path, passphrase, secret).close();
         } finally {
             Arrays.fill(passphrase, (char) 0);
+            if (secret != null) {
+                Arrays.fill(secret, (byte) 0);
+            }
         }
         if (global.json) {
-            json(Map.of("vault", path.toString(), "created", true));
+            json(Map.of(
+                    "vault", path.toString(),
+                    "created", true,
+                    "keyfile", keyfile == null ? "" : keyfile.toString(),
+                    "keyfileGenerated", generatedKeyfile));
         } else {
             info("Created vault at " + path);
+            if (keyfile != null) {
+                info((generatedKeyfile ? "Generated keyfile at " : "Using keyfile ") + keyfile);
+                err().println("WARNING: this vault now requires the keyfile on every unlock.");
+                err().println("         Keep a backup copy somewhere separate — if every copy is");
+                err().println("         lost, the vault is PERMANENTLY undecryptable. By design.");
+            }
         }
         return ExitCodes.OK;
     }

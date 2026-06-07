@@ -29,6 +29,7 @@ public final class StatusCommand extends VaultCommand {
             result.put("sizeBytes", Files.size(path));
             result.put("kdf", Map.of(
                     "algorithm", "argon2id",
+                    "keyfile", decoded.requiresKeyfile(),
                     "memoryKib", decoded.kdfParams().memoryKib(),
                     "iterations", decoded.kdfParams().iterations(),
                     "parallelism", decoded.kdfParams().parallelism()));

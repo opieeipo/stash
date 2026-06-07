@@ -16,12 +16,18 @@ public final class Session {
 
     private final StashCliClient client;
     private final Path vault;
+    private final Path keyfile;
     private char[] passphrase;
 
     public Session(StashCliClient client, Path vault, char[] passphrase) {
+        this(client, vault, passphrase, null);
+    }
+
+    public Session(StashCliClient client, Path vault, char[] passphrase, Path keyfile) {
         this.client = client;
         this.vault = vault;
         this.passphrase = passphrase;
+        this.keyfile = keyfile;
     }
 
     public Path vault() {
@@ -55,7 +61,12 @@ public final class Session {
             stdin.add(new String(passphrase));
         }
         stdin.addAll(List.of(extraStdin));
-        return client.runJson(vault, true, args, stdin);
+        List<String> fullArgs = args;
+        if (keyfile != null) {
+            fullArgs = new ArrayList<>(args);
+            fullArgs.add("--keyfile=" + keyfile);
+        }
+        return client.runJson(vault, true, fullArgs, stdin);
     }
 
     /** Runs a command that does not need the passphrase (status, gen, backup, ...). */

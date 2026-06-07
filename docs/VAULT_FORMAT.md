@@ -9,7 +9,7 @@ A vault is a single binary file, default `~/.stash/vault.stash`. All multi-byte 
 |---:|---:|---|---|
 | 0 | 6 | Magic | ASCII `STASH\0` (`53 54 41 53 48 00`) |
 | 6 | 2 | Format version (u16) | `1` |
-| 8 | 1 | KDF id (u8) | `1` = Argon2id |
+| 8 | 1 | KDF id (u8) | `1` = Argon2id; `2` = Argon2id + keyfile (SHA-256 of the keyfile as the RFC 9106 secret input) |
 | 9 | 1 | AEAD id (u8) | `1` = AES-256-GCM |
 | 10 | 1 | Argon2 version (u8) | `0x13` |
 | 11 | 4 | Argon2 memory, KiB (u32) | default `65536` |
@@ -35,7 +35,10 @@ AES-GCM as associated data. Consequences:
 
 ## Key derivation
 
-`key = Argon2id(passphrase, salt, m, t, p)`, 32-byte output, used as the AES-256 key.
+`key = Argon2id(passphrase, salt, m, t, p)`, 32-byte output, used as the AES-256 key. With
+KDF id `2`, the SHA-256 digest of the keyfile is additionally supplied as the Argon2 secret
+(pepper) input; the KDF id byte is covered by the AAD, so converting a keyfile vault header
+to id `1` is tamper-evident rather than a downgrade.
 Parameters are read from the header, so future defaults can rise while old vaults stay
 readable. `stash change-passphrase` generates a fresh salt (hence a fresh key) and re-encrypts.
 

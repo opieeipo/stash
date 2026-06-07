@@ -47,6 +47,9 @@ public abstract class VaultCommand implements Callable<Integer> {
         } catch (VaultNotFoundException e) {
             err().println("error: " + e.getMessage());
             return ExitCodes.VAULT_NOT_FOUND;
+        } catch (io.github.opieeipo.stash.core.vault.KeyfileRequiredException e) {
+            err().println("error: " + e.getMessage());
+            return ExitCodes.UNLOCK_FAILED;
         } catch (UnlockFailedException e) {
             err().println("error: " + e.getMessage());
             return ExitCodes.UNLOCK_FAILED;
@@ -152,13 +155,31 @@ public abstract class VaultCommand implements Callable<Integer> {
         return store;
     }
 
+    /** Reads the keyfile secret if a keyfile is configured; null otherwise. */
+    protected byte[] keyfileSecret() throws IOException {
+        java.nio.file.Path keyfile = global.keyfilePath();
+        if (keyfile == null) {
+            return null;
+        }
+        if (!java.nio.file.Files.isRegularFile(keyfile)) {
+            throw new CliException("keyfile not found: " + keyfile, ExitCodes.NOT_FOUND);
+        }
+        try (var secret = io.github.opieeipo.stash.core.crypto.Keyfiles.secretFrom(keyfile)) {
+            return secret.bytes().clone();
+        }
+    }
+
     /** Opens the vault read-only for this command. Caller must close (try-with-resources). */
     protected UnlockedVault openVault() throws IOException {
         char[] passphrase = readPassphrase();
+        byte[] keyfileSecret = keyfileSecret();
         try {
-            return store.open(global.vaultPath(), passphrase);
+            return store.open(global.vaultPath(), passphrase, keyfileSecret);
         } finally {
             Arrays.fill(passphrase, (char) 0);
+            if (keyfileSecret != null) {
+                Arrays.fill(keyfileSecret, (byte) 0);
+            }
         }
     }
 

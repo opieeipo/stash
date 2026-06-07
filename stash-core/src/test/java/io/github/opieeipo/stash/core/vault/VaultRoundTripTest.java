@@ -162,7 +162,7 @@ class VaultRoundTripTest {
             UnlockedVault withData = created.withVault(sampleVault());
             store.save(vaultPath(), withData);
             oldSalt = withData.kdfParams().salt().clone();
-            store.changePassphrase(vaultPath(), withData, "new passphrase".toCharArray()).close();
+            store.changePassphrase(vaultPath(), withData, "new passphrase".toCharArray(), null).close();
         }
 
         assertThatThrownBy(() -> store.open(vaultPath(), PASSPHRASE.clone()))

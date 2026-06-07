@@ -24,10 +24,14 @@ public final class ChangePassphraseCommand extends VaultCommand {
             char[] next = global.passphraseStdin
                     ? stdinLine().toCharArray()
                     : readNewPassphrase("New master passphrase");
+            byte[] secret = keyfileSecret(); // keyfile mode is preserved across the change
             try {
-                store().changePassphrase(global.vaultPath(), unlocked, next).close();
+                store().changePassphrase(global.vaultPath(), unlocked, next, secret).close();
             } finally {
                 Arrays.fill(next, (char) 0);
+                if (secret != null) {
+                    Arrays.fill(secret, (byte) 0);
+                }
             }
         }
         if (global.json) {

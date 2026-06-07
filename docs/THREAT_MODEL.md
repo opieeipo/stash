@@ -13,6 +13,7 @@ that means — and what it does not. Overclaiming is worse than honesty.
 | Other local users reading the vault | Created with `rw-------` (vault) and `rwx------` (`~/.stash`) on POSIX systems. |
 | Accidental `git commit` of secrets | Secrets exist on disk only inside the encrypted vault; the repo's `.gitignore` and CI reject vault-like files. |
 | Passphrase leaking via process listings | The passphrase is never accepted as a command-line argument — only stdin, `$STASH_PASSPHRASE` (discouraged, see below), or an interactive no-echo prompt. |
+| Weak/guessable passphrase (with keyfile) | Optional keyfile second factor: its SHA-256 enters Argon2 as the RFC 9106 secret (pepper) input, so offline brute force requires the keyfile bytes *and* the passphrase. The KDF mode flag is GCM-authenticated — stripping it from the header breaks decryption. |
 
 ## NOT protected against (out of scope)
 
@@ -43,6 +44,24 @@ A typical CLI invocation lives for well under a second, which bounds the window 
 Secret *values stored in the vault* (passwords, env var values) additionally pass through the
 JSON (de)serializer as immutable strings while a command runs. The defended boundary is the
 encrypted file at rest, not process memory during execution.
+
+## Second factor: keyfile (and why not TOTP)
+
+Authenticator-app TOTP cannot protect an offline file: TOTP requires a trusted verifier that
+checks codes and refuses access, and an attacker holding the vault file runs their own code —
+there is nothing to refuse them. Any second factor for a local vault must enter the
+*encryption math*. The keyfile does: `key = Argon2id(passphrase, salt, secret=SHA-256(keyfile))`.
+
+Honest limits of a keyfile:
+
+- It is a file: malware or anyone with read access to the USB stick can copy it silently.
+  (A FIDO2 hardware key with the `hmac-secret` extension closes this gap — the secret is
+  computed inside tamper-resistant hardware and cannot be extracted. Planned.)
+- Loss is unrecoverable **by design**: no copies of the keyfile = no vault. Keep a backup
+  copy in a separate physical location.
+- A wrong keyfile and a wrong passphrase are indistinguishable (both fail the GCM tag);
+  only the *absence* of a keyfile on a keyfile-protected vault is reported distinctly, since
+  that flag is authenticated header metadata.
 
 ## `$STASH_PASSPHRASE`
 

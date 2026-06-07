@@ -13,6 +13,12 @@ public final class GlobalOptions {
             description = "Vault file (default: $STASH_VAULT or ~/.stash/vault.stash)")
     public Path vaultOverride;
 
+    @Option(
+            names = "--keyfile",
+            paramLabel = "<path>",
+            description = "Keyfile (second factor) for vaults created with one; or $STASH_KEYFILE")
+    public Path keyfileOverride;
+
     @Option(names = "--json", description = "Machine-readable JSON output; never prompts")
     public boolean json;
 
@@ -23,6 +29,18 @@ public final class GlobalOptions {
 
     @Option(names = {"-q", "--quiet"}, description = "Suppress non-essential output")
     public boolean quiet;
+
+    /** The keyfile to use, or null: --keyfile flag, then $STASH_KEYFILE. */
+    public Path keyfilePath() {
+        if (keyfileOverride != null) {
+            return keyfileOverride;
+        }
+        String env = System.getenv("STASH_KEYFILE");
+        if (env != null && !env.isBlank()) {
+            return Path.of(env);
+        }
+        return null;
+    }
 
     public Path vaultPath() {
         if (vaultOverride != null) {

@@ -49,24 +49,46 @@ public final class VaultStore {
 
     /** Creates a new empty vault at {@code path}. Fails if the file already exists. */
     public UnlockedVault create(Path path, char[] passphrase) throws IOException {
+        return create(path, passphrase, null);
+    }
+
+    /**
+     * Creates a new empty vault; with a non-null {@code keyfileSecret} the vault requires the
+     * keyfile (mixed in as the Argon2 secret input) on every future unlock.
+     */
+    public UnlockedVault create(Path path, char[] passphrase, byte[] keyfileSecret) throws IOException {
         if (Files.exists(path)) {
             throw new FileAlreadyExistsException(path.toString());
         }
         createPrivateDirectories(path.toAbsolutePath().getParent());
         KdfParams params = KdfParams.generate(random);
-        SecretBytes key = Argon2idKdf.deriveKey(passphrase, params);
-        UnlockedVault unlocked = new UnlockedVault(Vault.empty(Instant.now()), params, key);
+        int kdfId = keyfileSecret == null
+                ? VaultFileCodec.KDF_ID_ARGON2ID
+                : VaultFileCodec.KDF_ID_ARGON2ID_KEYFILE;
+        SecretBytes key = Argon2idKdf.deriveKey(passphrase, keyfileSecret, params);
+        UnlockedVault unlocked = new UnlockedVault(Vault.empty(Instant.now()), kdfId, params, key);
         save(path, unlocked);
         return unlocked;
     }
 
-    /** Opens and decrypts the vault. */
+    /** Opens and decrypts a passphrase-only vault. */
     public UnlockedVault open(Path path, char[] passphrase) throws IOException {
+        return open(path, passphrase, null);
+    }
+
+    /** Opens and decrypts the vault, with the keyfile secret when the vault requires one. */
+    public UnlockedVault open(Path path, char[] passphrase, byte[] keyfileSecret) throws IOException {
         if (!Files.exists(path)) {
             throw new VaultNotFoundException(path);
         }
         VaultFileCodec.Decoded decoded = VaultFileCodec.decode(Files.readAllBytes(path));
-        SecretBytes key = Argon2idKdf.deriveKey(passphrase, decoded.kdfParams());
+        if (decoded.requiresKeyfile() && keyfileSecret == null) {
+            throw new KeyfileRequiredException();
+        }
+        if (!decoded.requiresKeyfile() && keyfileSecret != null) {
+            throw new VaultException("this vault does not use a keyfile; remove --keyfile");
+        }
+        SecretBytes key = Argon2idKdf.deriveKey(passphrase, keyfileSecret, decoded.kdfParams());
         byte[] plaintext;
         try {
             plaintext = AeadCipher.decrypt(key.bytes(), decoded.nonce(), decoded.aad(), decoded.ciphertext());
@@ -75,7 +97,7 @@ public final class VaultStore {
             throw new UnlockFailedException(e);
         }
         try {
-            return new UnlockedVault(VaultJson.fromBytes(plaintext), decoded.kdfParams(), key);
+            return new UnlockedVault(VaultJson.fromBytes(plaintext), decoded.kdfId(), decoded.kdfParams(), key);
         } finally {
             Arrays.fill(plaintext, (byte) 0);
         }
@@ -92,7 +114,7 @@ public final class VaultStore {
     /** Encrypts with a fresh nonce and writes atomically. */
     public void save(Path path, UnlockedVault unlocked) throws IOException {
         byte[] nonce = AeadCipher.randomNonce(random);
-        byte[] aad = VaultFileCodec.aadFor(unlocked.kdfParams(), nonce);
+        byte[] aad = VaultFileCodec.aadFor(unlocked.kdfId(), unlocked.kdfParams(), nonce);
         byte[] plaintext = VaultJson.toBytes(unlocked.vault());
         byte[] ciphertext;
         try {
@@ -100,15 +122,23 @@ public final class VaultStore {
         } finally {
             Arrays.fill(plaintext, (byte) 0);
         }
-        writeAtomically(path, VaultFileCodec.encode(unlocked.kdfParams(), nonce, ciphertext));
+        writeAtomically(path, VaultFileCodec.encode(unlocked.kdfId(), unlocked.kdfParams(), nonce, ciphertext));
     }
 
-    /** Re-derives with a fresh salt under the new passphrase and re-encrypts. */
-    public UnlockedVault changePassphrase(Path path, UnlockedVault current, char[] newPassphrase)
+    /**
+     * Re-derives with a fresh salt under the new passphrase and re-encrypts. The keyfile mode of
+     * the result follows {@code newKeyfileSecret}: null detaches a keyfile, non-null attaches or
+     * keeps one.
+     */
+    public UnlockedVault changePassphrase(
+            Path path, UnlockedVault current, char[] newPassphrase, byte[] newKeyfileSecret)
             throws IOException {
         KdfParams newParams = KdfParams.generate(random);
-        SecretBytes newKey = Argon2idKdf.deriveKey(newPassphrase, newParams);
-        UnlockedVault next = new UnlockedVault(current.vault(), newParams, newKey);
+        int newKdfId = newKeyfileSecret == null
+                ? VaultFileCodec.KDF_ID_ARGON2ID
+                : VaultFileCodec.KDF_ID_ARGON2ID_KEYFILE;
+        SecretBytes newKey = Argon2idKdf.deriveKey(newPassphrase, newKeyfileSecret, newParams);
+        UnlockedVault next = new UnlockedVault(current.vault(), newKdfId, newParams, newKey);
         save(path, next);
         current.close();
         return next;

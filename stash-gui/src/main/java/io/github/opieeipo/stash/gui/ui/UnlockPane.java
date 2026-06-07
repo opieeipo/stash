@@ -26,6 +26,7 @@ public final class UnlockPane extends VBox {
     private final Consumer<Session> onUnlocked;
 
     private final TextField vaultField = new TextField(defaultVault().toString());
+    private final TextField keyfileField = new TextField();
     private final PasswordField passphraseField = new PasswordField();
     private final PasswordField confirmField = new PasswordField();
     private final Label status = new Label();
@@ -72,6 +73,19 @@ public final class UnlockPane extends VBox {
         HBox vaultRow = new HBox(6, vaultField, browse);
         HBox.setHgrow(vaultField, Priority.ALWAYS);
 
+        keyfileField.setPromptText("Optional — required if the vault was created with one");
+        Button browseKeyfile = new Button("…");
+        browseKeyfile.setOnAction(e -> {
+            FileChooser chooser = new FileChooser();
+            chooser.setTitle("Choose keyfile");
+            java.io.File chosen = chooser.showOpenDialog(getScene().getWindow());
+            if (chosen != null) {
+                keyfileField.setText(chosen.getAbsolutePath());
+            }
+        });
+        HBox keyfileRow = new HBox(6, keyfileField, browseKeyfile);
+        HBox.setHgrow(keyfileField, Priority.ALWAYS);
+
         passphraseField.setPromptText("Master passphrase");
         passphraseField.setOnAction(e -> unlock());
         confirmField.setPromptText("Confirm passphrase (when creating)");
@@ -86,6 +100,7 @@ public final class UnlockPane extends VBox {
         status.setWrapText(true);
 
         getChildren().addAll(new Label("Vault file"), vaultRow,
+                new Label("Keyfile (second factor)"), keyfileRow,
                 new Label("Passphrase"), passphraseField, confirmField, buttons, status);
     }
 
@@ -98,6 +113,11 @@ public final class UnlockPane extends VBox {
         return pane;
     }
 
+    private Path keyfileOrNull() {
+        String text = keyfileField.getText().trim();
+        return text.isEmpty() ? null : Path.of(text);
+    }
+
     private void unlock() {
         Path vault = Path.of(vaultField.getText().trim());
         char[] passphrase = passphraseField.getText().toCharArray();
@@ -106,7 +126,7 @@ public final class UnlockPane extends VBox {
             return;
         }
         busy(true, "Unlocking…");
-        Session candidate = new Session(client, vault, passphrase);
+        Session candidate = new Session(client, vault, passphrase, keyfileOrNull());
         GuiAsync.run(
                 () -> candidate.call(List.of("env", "list")),
                 ok -> {
@@ -140,13 +160,25 @@ public final class UnlockPane extends VBox {
             status.setText("Enter a passphrase");
             return;
         }
+        Path keyfile = keyfileOrNull();
+        if (keyfile != null && !Files.exists(keyfile)
+                && !Ui.confirm("Generate keyfile",
+                        "A new keyfile will be generated at:\n" + keyfile
+                                + "\n\nThe vault will REQUIRE it on every unlock. If every copy of the"
+                                + " keyfile is lost, the vault is permanently undecryptable."
+                                + " Keep a backup copy somewhere separate.\n\nContinue?")) {
+            return;
+        }
         busy(true, "Creating vault…");
+        List<String> initArgs = keyfile == null
+                ? List.of("init")
+                : List.of("init", "--keyfile", keyfile.toString());
         GuiAsync.run(
-                () -> client.runJson(vault, true, List.of("init"), List.of(passphrase)),
+                () -> client.runJson(vault, true, initArgs, List.of(passphrase)),
                 ok -> {
                     passphraseField.clear();
                     confirmField.clear();
-                    onUnlocked.accept(new Session(client, vault, passphrase.toCharArray()));
+                    onUnlocked.accept(new Session(client, vault, passphrase.toCharArray(), keyfile));
                 },
                 err -> busy(false, errorMessage(err)));
     }

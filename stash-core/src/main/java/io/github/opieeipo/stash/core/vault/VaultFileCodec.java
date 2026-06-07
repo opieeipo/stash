@@ -35,7 +35,9 @@ public final class VaultFileCodec {
 
     static final byte[] MAGIC = {'S', 'T', 'A', 'S', 'H', 0};
     static final int FORMAT_VERSION = 1;
-    static final int KDF_ID_ARGON2ID = 1;
+    public static final int KDF_ID_ARGON2ID = 1;
+    /** Argon2id with a keyfile supplied as the Argon2 secret input. */
+    public static final int KDF_ID_ARGON2ID_KEYFILE = 2;
     static final int AEAD_ID_AES256_GCM = 1;
     static final int ARGON2_VERSION_13 = 0x13;
     static final int HEADER_LENGTH = 50; // everything before CIPHERTEXT_LEN; also the AAD
@@ -43,19 +45,27 @@ public final class VaultFileCodec {
     private VaultFileCodec() {}
 
     /** Decoded view of a vault file: header fields plus the raw AAD slice. */
-    public record Decoded(KdfParams kdfParams, byte[] nonce, byte[] ciphertext, byte[] aad) {}
+    public record Decoded(int kdfId, KdfParams kdfParams, byte[] nonce, byte[] ciphertext, byte[] aad) {
 
-    public static byte[] encode(KdfParams kdf, byte[] nonce, byte[] ciphertext) {
+        public boolean requiresKeyfile() {
+            return kdfId == KDF_ID_ARGON2ID_KEYFILE;
+        }
+    }
+
+    public static byte[] encode(int kdfId, KdfParams kdf, byte[] nonce, byte[] ciphertext) {
         if (nonce.length != AeadCipher.NONCE_LENGTH) {
             throw new IllegalArgumentException("nonce must be " + AeadCipher.NONCE_LENGTH + " bytes");
         }
         if (kdf.salt().length != KdfParams.SALT_LENGTH) {
             throw new IllegalArgumentException("salt must be " + KdfParams.SALT_LENGTH + " bytes");
         }
+        if (kdfId != KDF_ID_ARGON2ID && kdfId != KDF_ID_ARGON2ID_KEYFILE) {
+            throw new IllegalArgumentException("unknown kdf id " + kdfId);
+        }
         ByteBuffer buf = ByteBuffer.allocate(HEADER_LENGTH + 4 + ciphertext.length);
         buf.put(MAGIC);
         buf.putShort((short) FORMAT_VERSION);
-        buf.put((byte) KDF_ID_ARGON2ID);
+        buf.put((byte) kdfId);
         buf.put((byte) AEAD_ID_AES256_GCM);
         buf.put((byte) ARGON2_VERSION_13);
         buf.putInt(kdf.memoryKib());
@@ -71,8 +81,8 @@ public final class VaultFileCodec {
     }
 
     /** The header slice used as GCM AAD when encrypting a file that will carry these params. */
-    public static byte[] aadFor(KdfParams kdf, byte[] nonce) {
-        byte[] full = encode(kdf, nonce, new byte[0]);
+    public static byte[] aadFor(int kdfId, KdfParams kdf, byte[] nonce) {
+        byte[] full = encode(kdfId, kdf, nonce, new byte[0]);
         return Arrays.copyOfRange(full, 0, HEADER_LENGTH);
     }
 
@@ -94,7 +104,8 @@ public final class VaultFileCodec {
         int kdfId = Byte.toUnsignedInt(buf.get());
         int aeadId = Byte.toUnsignedInt(buf.get());
         int argonVersion = Byte.toUnsignedInt(buf.get());
-        if (kdfId != KDF_ID_ARGON2ID || aeadId != AEAD_ID_AES256_GCM || argonVersion != ARGON2_VERSION_13) {
+        boolean knownKdf = kdfId == KDF_ID_ARGON2ID || kdfId == KDF_ID_ARGON2ID_KEYFILE;
+        if (!knownKdf || aeadId != AEAD_ID_AES256_GCM || argonVersion != ARGON2_VERSION_13) {
             throw new VaultFormatException(
                     "unsupported algorithm ids (kdf=%d, aead=%d, argon2=0x%02x)".formatted(kdfId, aeadId, argonVersion));
         }
@@ -121,6 +132,6 @@ public final class VaultFileCodec {
         byte[] ciphertext = new byte[(int) ciphertextLen];
         buf.get(ciphertext);
         byte[] aad = Arrays.copyOfRange(fileBytes, 0, HEADER_LENGTH);
-        return new Decoded(new KdfParams(memoryKib, iterations, parallelism, salt), nonce, ciphertext, aad);
+        return new Decoded(kdfId, new KdfParams(memoryKib, iterations, parallelism, salt), nonce, ciphertext, aad);
     }
 }

@@ -13,17 +13,24 @@ import io.github.opieeipo.stash.core.model.Vault;
 public final class UnlockedVault implements AutoCloseable {
 
     private final Vault vault;
+    private final int kdfId;
     private final KdfParams kdfParams;
     private final SecretBytes key;
 
-    UnlockedVault(Vault vault, KdfParams kdfParams, SecretBytes key) {
+    UnlockedVault(Vault vault, int kdfId, KdfParams kdfParams, SecretBytes key) {
         this.vault = vault;
+        this.kdfId = kdfId;
         this.kdfParams = kdfParams;
         this.key = key;
     }
 
     public Vault vault() {
         return vault;
+    }
+
+    /** {@link VaultFileCodec#KDF_ID_ARGON2ID} or {@link VaultFileCodec#KDF_ID_ARGON2ID_KEYFILE}. */
+    public int kdfId() {
+        return kdfId;
     }
 
     public KdfParams kdfParams() {
@@ -36,7 +43,7 @@ public final class UnlockedVault implements AutoCloseable {
 
     /** Same key and KDF params, updated payload. */
     public UnlockedVault withVault(Vault updated) {
-        return new UnlockedVault(updated, kdfParams, key);
+        return new UnlockedVault(updated, kdfId, kdfParams, key);
     }
 
     @Override
