@@ -1,7 +1,7 @@
 [versions]
 picocli = "4.7.7"
 jackson = "2.18.3"
-bouncycastle = "1.80"
+bouncycastle = "1.85"
 junit = "5.11.4"
 assertj = "3.26.3"
 
